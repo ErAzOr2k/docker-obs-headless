@@ -50,6 +50,11 @@ fi
 chown obs:obs -R /home/obs
 chown obs:obs /dev/stdout
 
+# a directory newly created by Docker belongs to root
+if ! gosu obs test -w /config; then
+  chown obs:obs /config
+fi
+
 # set VNC password (after the UID/GID change, so the file belongs to the final user)
 if [ -n "$VNC_PASSWORD" ]; then
   echo "$VNC_PASSWORD" | tigervncpasswd -f > /.vncpasswd
