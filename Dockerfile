@@ -153,6 +153,14 @@ COPY --from=easy-novnc-build /bin/easy-novnc /usr/local/bin/
 COPY root/ /
 
 
+# always open the OBS main window maximized
+RUN \
+    sed -i \
+        's#^</applications>#  <application class="obs" title="OBS *" type="normal">\n    <maximized>yes</maximized>\n  </application>\n</applications>#' \
+        /etc/xdg/openbox/rc.xml && \
+    grep -q '<application class="obs"' /etc/xdg/openbox/rc.xml
+
+
 # set permissions
 RUN \
     chmod +x /entrypoint.sh /usr/local/bin/start-obs
