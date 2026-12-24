@@ -1,5 +1,5 @@
 ############## build stage ##############
-FROM golang:1.26.5-bookworm AS easy-novnc-build
+FROM golang:1.27.5-bookworm AS easy-novnc-build
 
 WORKDIR /src
 
