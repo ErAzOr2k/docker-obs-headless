@@ -1,13 +1,5 @@
 #!/bin/bash
 
-# set VNC password
-if [ -n "$VNC_PASSWORD" ]; then
-  echo "$VNC_PASSWORD" | tigervncpasswd -f > /.vncpasswd
-  chown obs:obs/.vncpasswd && chmod 400 /.vncpasswd
-  sed -i 's/^command=\/usr\/bin\/Xtigervnc.*/& -rfbauth \/.vncpasswd/' /etc/supervisord.conf
-  export VNC_PASSWORD=
-fi
-
 # change UID/GID
 PUID=${PUID:-1000}
 PGID=${PGID:-1000}
@@ -57,6 +49,16 @@ fi
 # Set permissions
 chown obs:obs -R /home/obs
 chown obs:obs /dev/stdout
+
+# set VNC password (after the UID/GID change, so the file belongs to the final user)
+if [ -n "$VNC_PASSWORD" ]; then
+  echo "$VNC_PASSWORD" | tigervncpasswd -f > /.vncpasswd
+  chown obs:obs /.vncpasswd && chmod 400 /.vncpasswd
+  if ! grep -q -- '-rfbauth' /etc/supervisord.conf; then
+    sed -i 's/^command=\/usr\/bin\/Xtigervnc.*/& -rfbauth \/.vncpasswd/' /etc/supervisord.conf
+  fi
+  export VNC_PASSWORD=
+fi
 
 # Run
 exec gosu obs supervisord

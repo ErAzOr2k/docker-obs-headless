@@ -1,0 +1,39 @@
+services:
+  obs:
+    image: ghcr.io/erazor2k/docker-obs-headless:latest
+    container_name: obs
+    restart: unless-stopped
+    labels:
+      # --- Unraid UI ---
+      - "net.unraid.docker.icon=https://raw.githubusercontent.com/obsproject/obs-resources/master/icon_128x128.png"
+      - "net.unraid.docker.webui=https://${OBS_DOMAIN}"
+
+      # --- Traefik v3 (web VNC only) ---
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-net"
+      - "traefik.http.routers.obs.rule=Host(`${OBS_DOMAIN}`)"
+      - "traefik.http.routers.obs.entrypoints=websecure"
+      - "traefik.http.routers.obs.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.obs.service=obs"
+      - "traefik.http.services.obs.loadbalancer.server.port=8080"
+    ports:
+      - "4455:4455/tcp"
+    environment:
+      - PUID=${OBS_PUID}
+      - PGID=${OBS_PGID}
+      - TZ=${OBS_TZ}
+      - VNC_PASSWORD=${OBS_VNC_PW}
+    devices:
+      - /dev/dri:/dev/dri
+    networks:
+      - net
+      - traefik-net
+    volumes:
+      - "${OBS_CONFIG}:/config"
+      - "${OBS_RECORDINGS}:/recordings"
+
+networks:
+  net:
+    driver: bridge
+  traefik-net:
+    external: true

@@ -12,6 +12,10 @@ RUN \
 ############## runtime stage ##############
 FROM ubuntu:26.04
 
+LABEL org.opencontainers.image.title="OBS Headless"
+LABEL org.opencontainers.image.description="OBS Studio in a container, accessible via browser (noVNC)"
+LABEL org.opencontainers.image.source="https://github.com/ErAzOr2k/docker-obs-headless"
+
 # environment settings
 ARG DEBIAN_FRONTEND="noninteractive"
 

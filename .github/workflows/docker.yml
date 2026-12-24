@@ -1,0 +1,98 @@
+name: Docker Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    # weekly rebuild for OBS and Ubuntu updates
+    - cron: '25 4 * * 1'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # no layer cache on purpose: apt packages must be refreshed on every build
+      - name: Build image
+        run: docker build --pull -t obs-headless:test .
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run -d --name obs-test \
+            -p 127.0.0.1:8080:8080 \
+            -e PUID=99 \
+            -e PGID=100 \
+            -e VNC_PASSWORD=testpass \
+            obs-headless:test
+
+          trap 'docker logs obs-test; docker rm -f obs-test' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          # noVNC web interface
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+
+          # VNC server answers
+          docker exec obs-test bash -c \
+            'exec 3<>/dev/tcp/127.0.0.1/5900; timeout 5 head -c 3 <&3' \
+            | grep -q RFB
+
+          # password file is private, but readable for the custom PUID
+          test "$(docker exec obs-test stat -c '%a %u %g' /.vncpasswd)" = "400 99 100"
+          docker exec obs-test gosu obs test -r /.vncpasswd
+
+          # OBS plugins have all their libraries
+          for plugin in obs-gstreamer obs-irl-source; do
+            LIBS=$(docker exec obs-test ldd \
+              "/usr/lib/x86_64-linux-gnu/obs-plugins/$plugin.so")
+            if grep "not found" <<< "$LIBS"; then
+              echo "Missing libraries for $plugin"
+              exit 1
+            fi
+          done
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # publishes exactly the image that was tested above
+      - name: Publish
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          PACKAGE=$(docker run --rm --entrypoint dpkg-query \
+            obs-headless:test -W -f '${Version}' obs-studio)
+
+          [[ "$PACKAGE" =~ ([0-9]+\.[0-9]+\.[0-9]+) ]]
+          VERSION="${BASH_REMATCH[1]}"
+
+          for tag in latest "$VERSION" "$VERSION-$(date -u +%Y%m%d)"; do
+            docker tag obs-headless:test "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
