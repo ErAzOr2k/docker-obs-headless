@@ -155,7 +155,7 @@ COPY root/ /
 
 # set permissions
 RUN \
-    chmod +x /entrypoint.sh
+    chmod +x /entrypoint.sh /usr/local/bin/start-obs
 
 
 ENTRYPOINT ["/entrypoint.sh"]

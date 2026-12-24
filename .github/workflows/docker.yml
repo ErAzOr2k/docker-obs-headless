@@ -34,7 +34,13 @@ jobs:
         run: |
           set -euo pipefail
 
+          # simulate an unclean shutdown
+          mkdir -p /tmp/config/.sentinel
+          touch /tmp/config/.sentinel/run_test
+          chmod -R 777 /tmp/config
+
           docker run -d --name obs-test \
+            -v /tmp/config:/config \
             -p 127.0.0.1:8080:8080 \
             -e PUID=99 \
             -e PGID=100 \
@@ -61,6 +67,13 @@ jobs:
           # password file is private, but readable for the custom PUID
           test "$(docker exec obs-test stat -c '%a %u %g' /.vncpasswd)" = "400 99 100"
           docker exec obs-test gosu obs test -r /.vncpasswd
+
+          # OBS does not stop at the unclean shutdown dialog
+          sleep 10
+          test ! -e /tmp/config/.sentinel/run_test
+          if docker logs obs-test 2>&1 | grep -i 'unclean shutdown detected'; then
+            exit 1
+          fi
 
           # OBS plugins have all their libraries
           for plugin in obs-gstreamer obs-irl-source; do

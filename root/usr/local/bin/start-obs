@@ -1,0 +1,7 @@
+#!/bin/sh
+
+# OBS marks every running session with a file. If one is left over, OBS waits
+# for input in the "unclean shutdown" dialog, which blocks a headless setup.
+rm -f /config/.sentinel/run_*
+
+exec /usr/bin/obs

@@ -43,6 +43,12 @@ named `traefik-net`.
 | 4455 | obs-websocket, if enabled in OBS |
 | /config | OBS configuration |
 
+## Unclean shutdowns
+
+OBS starts normally after a crash or a hard container stop. The dialog
+that offers safe mode is skipped, because it would block OBS until
+someone confirms it.
+
 ## Updates
 
 GitHub Actions rebuilds and tests the image weekly.
