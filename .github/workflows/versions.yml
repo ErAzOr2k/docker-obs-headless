@@ -1,0 +1,75 @@
+name: Check Versions
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '25 6 2 * *'
+
+permissions:
+  actions: write
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Propose new versions
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          BRANCH=update/versions
+
+          # sets one version in the Dockerfile
+          update() {
+            [[ "$2" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "No valid version for $1: $2"; exit 1; }
+            sed -i -E "s/^(ARG $1=\"?)[0-9.]+/\1$2/" Dockerfile
+            grep -qE "^ARG $1=\"?$2\"?$" Dockerfile
+          }
+
+          latest() { gh api "repos/$1/releases/latest" --jq .tag_name | sed 's/^v//'; }
+
+          update OBS_GSTREAMER_VERSION "$(latest fzwoch/obs-gstreamer)"
+          update OBS_IRL_SOURCE_VERSION "$(latest irlserver/obs-irl-source)"
+
+          if git diff --quiet; then
+            echo "Everything is up to date."
+            exit 0
+          fi
+
+          # the same versions have already been proposed
+          if git fetch -q origin "$BRANCH" 2>/dev/null \
+            && [ "$(git show FETCH_HEAD:Dockerfile | grep -E '^ARG .*VERSION=')" = "$(grep -E '^ARG .*VERSION=' Dockerfile)" ]; then
+            echo "Already proposed in $BRANCH."
+            exit 0
+          fi
+
+          CHANGES=$(git diff -U0 Dockerfile | grep -E '^[+-]ARG')
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "$BRANCH"
+          git commit -qam "Update versions"
+          git push -q --force origin "$BRANCH"
+
+          # builds and tests the proposal without publishing it
+          gh workflow run docker.yml --ref "$BRANCH"
+
+          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          BODY=$(printf '```diff\n%s\n```\n\nMerge only if the test build is green: %s/actions?query=branch%%3A%s' "$CHANGES" "$URL" "$BRANCH")
+
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            echo "Pull request updated."
+          elif ! gh pr create --head "$BRANCH" --title "Update versions" --body "$BODY"; then
+            # GitHub Actions may not be allowed to create pull requests
+            gh issue create --title "New versions available" \
+              --body "$BODY"$'\n\n'"Create the pull request: $URL/compare/$BRANCH?expand=1"
+          fi
