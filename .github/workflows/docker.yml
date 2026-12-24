@@ -94,5 +94,10 @@ jobs:
 
           for tag in latest "$VERSION" "$VERSION-$(date -u +%Y%m%d)"; do
             docker tag obs-headless:test "$IMAGE:$tag"
-            docker push "$IMAGE:$tag"
+            # the registry occasionally rejects a push, so try up to three times
+            for try in 1 2 3; do
+              docker push "$IMAGE:$tag" && break
+              test "$try" -lt 3
+              sleep 10
+            done
           done
