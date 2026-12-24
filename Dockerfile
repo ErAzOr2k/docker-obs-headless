@@ -20,8 +20,8 @@ LABEL org.opencontainers.image.source="https://github.com/ErAzOr2k/docker-obs-he
 ARG DEBIAN_FRONTEND="noninteractive"
 
 # plugin versions
-ARG OBS_GSTREAMER_VERSION="0.4.1"
-ARG OBS_IRL_SOURCE_VERSION="1.4.1"
+ARG OBS_GSTREAMER_VERSION="0.4.2"
+ARG OBS_IRL_SOURCE_VERSION="2.4.1"
 
 
 # create user
@@ -104,7 +104,7 @@ RUN \
 RUN \
     wget \
         -O /tmp/obs-gstreamer.zip \
-        "https://github.com/fzwoch/obs-gstreamer/releases/download/v${OBS_GSTREAMER_VERSION}/obs-gstreamer.zip" && \
+        "https://github.com/fzwoch/obs-gstreamer/releases/download/v${OBS_GSTREAMER_VERSION}/obs-gstreamer-linux-x86_64.zip" && \
     \
     mkdir -p /tmp/obs-gstreamer && \
     unzip \
@@ -112,7 +112,7 @@ RUN \
         -d /tmp/obs-gstreamer && \
     \
     install -Dm755 \
-        /tmp/obs-gstreamer/linux/obs-gstreamer.so \
+        /tmp/obs-gstreamer/obs-gstreamer/bin/64bit/obs-gstreamer.so \
         /usr/lib/x86_64-linux-gnu/obs-plugins/obs-gstreamer.so && \
     \
     rm -rf \
@@ -124,7 +124,7 @@ RUN \
 RUN \
     wget \
         -O /tmp/obs-irl-source.tar.gz \
-        "https://github.com/irlserver/obs-irl-source/releases/download/v${OBS_IRL_SOURCE_VERSION}/obs-irl-source-${OBS_IRL_SOURCE_VERSION}-linux-x64.tar.gz" && \
+        "https://github.com/irlserver/obs-irl-source/releases/download/v${OBS_IRL_SOURCE_VERSION}/obs-irl-source-linux-x64.tar.gz" && \
     \
     mkdir -p /tmp/obs-irl-source && \
     tar \
